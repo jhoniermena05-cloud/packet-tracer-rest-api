@@ -1,0 +1,17 @@
+﻿# Compilados y temporales
+build/
+*.bin
+*.elf
+*.hex
+*.o
+.ipynb_checkpoints/
+__pycache__/
+*.h5
+db/
+incremental_db/
+output_files/
+*.slxc
+slprj/
+.vscode/
+.DS_Store
+Thumbs.db

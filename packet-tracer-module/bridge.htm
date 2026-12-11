@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>PT API Bridge</title>
+<style>
+  body { font-family: Segoe UI, sans-serif; margin: 12px; background: #1e1f24; color: #e6e6e6; font-size: 13px; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: #c0392b; }
+  .on .dot { background: #27ae60; }
+  #log { margin-top: 8px; height: 110px; overflow-y: auto; font-family: Consolas, monospace; font-size: 11px; color: #aaa; white-space: pre-wrap; }
+  code { color: #8ab4f8; }
+</style>
+</head>
+<body>
+<h1>PT API Bridge</h1>
+<div id="status"><span class="dot"></span><span id="statusText">Buscando servidor...</span></div>
+<div>Servidor: <code id="base"></code> &middot; comandos: <span id="count">0</span></div>
+<div id="log"></div>
+
+<script>
+  // Debe coincidir con el puerto de pt-api.ps1
+  const BASE = "http://localhost:54321";
+  document.getElementById("base").textContent = BASE;
+
+  let busy = false, count = 0, connected = null;
+
+  function log(msg) {
+    const el = document.getElementById("log");
+    el.textContent = new Date().toLocaleTimeString() + "  " + msg + "\n" + el.textContent.slice(0, 4000);
+  }
+
+  function setConnected(on) {
+    if (connected === on) return;
+    connected = on;
+    document.getElementById("status").className = on ? "on" : "";
+    document.getElementById("statusText").textContent = on ? "Conectado" : "Sin servidor (ejecuta iniciar-api.bat)";
+    log(on ? "Conectado al servidor" : "Servidor no disponible");
+  }
+
+  async function runJob(job) {
+    let out;
+    try {
+      out = await $seev("__ptapi_run(" + JSON.stringify(job.code) + ")");
+      if (typeof out !== "string") out = JSON.stringify({ ok: true, value: out });
+    } catch (e) {
+      out = JSON.stringify({ ok: false, error: "Error en $seev: " + e });
+    }
+    await fetch(BASE + "/bridge/result", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ id: job.id, result: out })
+    });
+    count++;
+    document.getElementById("count").textContent = count;
+    log("#" + job.id + " " + job.code.slice(0, 70));
+  }
+
+  async function tick() {
+    if (busy) return;
+    busy = true;
+    try {
+      const r = await fetch(BASE + "/bridge/poll", { cache: "no-store" });
+      setConnected(true);
+      if (r.status === 200) await runJob(await r.json());
+    } catch (e) {
+      setConnected(false);
+    }
+    busy = false;
+  }
+
+  setInterval(tick, 150);
+</script>
+</body>
+</html>
